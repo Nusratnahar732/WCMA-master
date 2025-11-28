@@ -1,0 +1,176 @@
+{% extends "navbar.html" %}
+{% block title %}User Dashboard{% endblock %}
+{% block content %}
+
+<h1>Welcome {{ user.first_name }} {{ user.last_name }}</h1>
+
+<h2>Your Profile Info</h2>
+<p>ID: {{ user.id }}</p>
+<p>First Name: {{ user.first_name }}</p>
+<p>Last Name: {{ user.last_name }}</p>
+<p>Email: {{ user.email }}</p>
+<p>Role: {{ user.role.name }}</p>
+
+<!-- ===================================== -->
+<!-- DOCTOR (GDA) VIEW -->
+<!-- ===================================== -->
+{% if user.role == UserRoles.gda %}
+
+<h2>Your Patients</h2>
+
+{% if appointments|length == 0 %}
+  <p><em>No appointments yet.</em></p>
+{% else %}
+  <ul style="list-style:none; padding:0;">
+      {% for appt in appointments %}
+          <li style="border-bottom:1px solid #ccc; padding:5px; margin-bottom:10px;">
+              <strong>{{ appt.patient.first_name }} {{ appt.patient.last_name }}</strong><br>
+              Appointment: {{ appt.datetime }}<br>
+              Notes: {{ appt.notes }}
+          </li>
+      {% endfor %}
+  </ul>
+{% endif %}
+
+{% endif %}
+
+
+<!-- ===================================== -->
+<!-- PATIENT VIEW -->
+<!-- ===================================== -->
+{% if user.role == UserRoles.patient %}
+
+<h2>Your Appointments</h2>
+<ul id="appointments" style="list-style:none; padding:0;">
+  {% for appt in appointments %}
+    <li style="display:flex; justify-content:space-between; border-bottom:1px solid #ccc; padding:5px; margin-bottom:10px;">
+      <span>
+        {{ appt.datetime }} –
+        {{ appt.provider.first_name }} {{ appt.provider.last_name }}
+        – {{ appt.notes }}
+      </span>
+      <form method="POST" style="margin:0;">
+        <input type="hidden" name="delete_appt_id" value="{{ appt.id }}">
+        <button style="background:#e74c3c; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">
+          Delete
+        </button>
+      </form>
+    </li>
+  {% endfor %}
+</ul>
+
+<h2>Book a New Appointment</h2>
+
+<style>
+  .big-book-btn{
+    background:#007BFF; color:white;
+    font-size:20px; padding:14px 28px;
+    border:none; border-radius:8px;
+    cursor:pointer; width:260px;
+    display:block; margin-top:20px;
+  }
+  .big-book-btn:hover{ background:#0056b3; }
+
+  .slot-grid{
+    display:flex; flex-wrap:wrap;
+    gap:20px; max-width:600px;
+    margin-bottom:20px;
+  }
+  .slot-btn{
+    background:#3498db; color:white;
+    padding:10px 18px; border:none;
+    border-radius:8px; cursor:pointer;
+    font-size:16px;
+  }
+  .slot-btn.selected{
+    background:#0f6ec2;
+    box-shadow:0 0 0 3px rgba(15,110,194,0.3);
+  }
+</style>
+
+<form id="bookingForm" method="POST" action="{{ url_for('bookings', username=user.email) }}">
+
+  <!-- Hidden: werden durch Slot-Klick gesetzt -->
+  <input type="hidden" id="appointment_date" name="appointment_date">
+  <input type="hidden" id="appointment_time" name="appointment_time">
+
+  <!-- Provider Auswahl -->
+  <label for="gda">Select Provider:</label><br>
+  <select id="gda" name="gda" class="large-select" required>
+    {% for gda in gdas %}
+      <option value="{{ gda.email }}">{{ gda.first_name }} {{ gda.last_name }}</option>
+    {% endfor %}
+  </select>
+  <br><br>
+
+  <label for="notes">Notes:</label><br>
+  <input type="text" id="notes" name="notes" class="large-input">
+  <br><br>
+
+  <h2>Select a time</h2>
+  <p>Tap a slot. Your choice will be highlighted.</p>
+  <div id="slotGrid" class="slot-grid"></div>
+
+  <button type="submit" class="big-book-btn">Book Appointment</button>
+</form>
+
+<script>
+  const slotGrid  = document.getElementById('slotGrid');
+  const dateH     = document.getElementById('appointment_date');
+  const timeH     = document.getElementById('appointment_time');
+  const form      = document.getElementById('bookingForm');
+
+  const two = n => String(n).padStart(2,'0');
+
+  const times = [
+    { hour:9,  minute:0, label:'09:00 AM' },
+    { hour:14, minute:0, label:'02:00 PM' }
+  ];
+
+  const buttons = [];
+
+  for (let i = 0; i < 5; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+
+    const yyyy = d.getFullYear();
+    const mm   = two(d.getMonth() + 1);
+    const dd   = two(d.getDate());
+
+    const dateStr   = `${yyyy}-${mm}-${dd}`;
+    const dateLabel = `${dd}.${mm}`;
+
+    times.forEach(t => {
+      const hh = two(t.hour);
+      const mn = two(t.minute);
+      const timeStr = `${hh}:${mn}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-btn';
+      btn.textContent = `${dateLabel} — ${t.label}`;
+
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+
+        dateH.value = dateStr;
+        timeH.value = timeStr;
+      });
+
+      slotGrid.appendChild(btn);
+      buttons.push(btn);
+    });
+  }
+
+  form.addEventListener('submit', e => {
+    if (!dateH.value || !timeH.value) {
+      e.preventDefault();
+      alert("Please select a time slot first.");
+    }
+  });
+</script>
+
+{% endif %}
+
+{% endblock %}
